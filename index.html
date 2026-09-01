@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="pt" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+(function () {
+  try {
+    var s = localStorage.getItem("dm-labs-theme");
+    document.documentElement.setAttribute("data-theme", s === "dark" ? "dark" : "light");
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
+  try {
+    var l = localStorage.getItem("dm-labs-lang");
+    if (l === "en" || l === "pt") document.documentElement.lang = l;
+  } catch (e) {}
+})();
+
+  </script>
+  <title>Calculadora científica · Daniel Marcos Labs</title>
+  <meta name="description" content="Calculadora científica com gráfico de funções. A Daniel Marcos lab." />
+  <style>
+:root {
+  --bg: #F7F8FA;
+  --text: #0F172A;
+  --muted: #64748B;
+  --accent: #0F766E;
+  --accent-hover: #0D9488;
+  --accent-dim: rgba(15, 118, 110, 0.14);
+  --card: #FFFFFF;
+  --line: rgba(15, 23, 42, 0.10);
+  --input: #FFFFFF;
+  --shadow: 0 10px 32px rgba(15, 23, 42, 0.06);
+  --ok: #15803D;
+  --danger: #DC2626;
+  --header-wash: rgba(15, 118, 110, 0.07);
+  --board-empty: #F1F5F9;
+}
+html { color-scheme: light; }
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0B1220;
+  --text: #E8EEF7;
+  --muted: #9AA8BC;
+  --accent: #D4AF37;
+  --accent-hover: #E8C547;
+  --accent-dim: rgba(212, 175, 55, 0.16);
+  --card: #121A2B;
+  --line: rgba(232, 238, 247, 0.08);
+  --input: #0B1220;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --ok: #6FCF97;
+  --danger: #E26D7A;
+  --header-wash: rgba(212, 175, 55, 0.06);
+  --board-empty: #0E1628;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.site-header, .site-footer { padding: 1rem 1.25rem; }
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--header-wash), transparent);
+  flex-wrap: wrap;
+}
+.brand { font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: -0.01em; }
+.brand:hover { color: var(--accent); text-decoration: none; }
+.brand span { color: var(--accent); }
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--card);
+}
+.lang-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.35rem 0.65rem;
+  font: 700 0.75rem/1 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.lang-toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+html[data-theme="dark"] .lang-toggle button[aria-pressed="true"] { color: #0B1220; }
+.icon-btn {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.gh-link {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.4rem 0.75rem;
+}
+.gh-link:hover { color: var(--accent); border-color: var(--accent); text-decoration: none; }
+main { width: min(960px, calc(100% - 2rem)); margin: 1.25rem auto 2rem; flex: 1; }
+h1 { font-size: 1.55rem; margin: 0 0 0.35rem; letter-spacing: -0.02em; }
+.lead { color: var(--muted); margin: 0 0 1.1rem; line-height: 1.5; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.85rem;
+  box-shadow: var(--shadow);
+}
+.btn {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  padding: 0.55rem 0.95rem;
+}
+.btn:hover { border-color: var(--accent); }
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+  font-weight: 600;
+}
+.btn-accent:hover { filter: brightness(1.06); }
+html[data-theme="dark"] .btn-accent { color: #0B1220; }
+.btn-ghost { background: transparent; color: var(--text); }
+.btn[aria-pressed="true"] {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.site-footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+}
+.muted { color: var(--muted); }
+.ok { color: var(--ok); }
+.danger { color: var(--danger); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input, select, textarea {
+  font: inherit;
+  background: var(--input);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+  outline: none;
+}
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+@media (max-width: 640px) {
+  .site-header { align-items: flex-start; }
+}
+
+
+    main { width: min(1040px, calc(100% - 2rem)); }
+    .layout { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 0.85rem; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+    .display {
+      background: var(--board-empty);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.7rem 0.85rem;
+      margin-bottom: 0.7rem;
+      min-height: 4.4rem;
+    }
+    .expr { color: var(--muted); font-size: 0.85rem; word-break: break-all; min-height: 1.2em; }
+    .val { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; word-break: break-all; }
+    .keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; }
+    .keys button {
+      font: 600 0.92rem/1 system-ui, sans-serif;
+      padding: 0.7rem 0.2rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .keys button:hover { border-color: var(--accent); }
+    .keys .op { color: var(--accent); }
+    .keys .eq { background: var(--accent); color: #fff; border-color: transparent; }
+    html[data-theme="dark"] .keys .eq { color: #0B1220; }
+    .keys .wide { grid-column: span 2; }
+    .angle { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
+    canvas {
+      width: 100%;
+      height: 240px;
+      background: var(--board-empty);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .plot-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.55rem 0; }
+    .plot-row input { flex: 1; min-width: 140px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+    .presets button { font-size: 0.8rem; padding: 0.3rem 0.55rem; }
+    .history { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
+    .history li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .history li:hover { color: var(--accent); }
+    .err { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
+
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="https://danielpro.dev">Daniel Marcos <span>· Labs</span></a>
+    <div class="header-right">
+      <span class="muted" style="font-size:0.85rem" data-i18n="tag"></span>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" data-lang="pt" aria-pressed="true">PT</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Modo escuro"></button>
+      <a class="gh-link" href="https://github.com/danielcodemoz/scientific-calculator">GitHub</a>
+    </div>
+  </header>
+  <main>
+
+    <h1 data-i18n="title">Calculadora científica</h1>
+    <p class="lead" data-i18n="lead">Operações padrão e científicas, graus/radianos, histórico e um gráfico simples de funções.</p>
+    <div class="layout">
+      <section class="card">
+        <div class="angle" role="group">
+          <button type="button" class="btn" id="deg" aria-pressed="true" data-i18n="deg">Graus</button>
+          <button type="button" class="btn" id="rad" aria-pressed="false" data-i18n="rad">Radianos</button>
+        </div>
+        <div class="display">
+          <div class="expr" id="expr"></div>
+          <div class="val" id="val">0</div>
+        </div>
+        <div class="keys" id="keys"></div>
+      </section>
+      <div>
+        <section class="card">
+          <h2 style="margin:0 0 0.4rem;font-size:1.05rem" data-i18n="plotTitle">Gráfico de função</h2>
+          <p class="muted" style="margin:0 0 0.5rem;font-size:0.88rem" data-i18n="plotHelp">Usa x, sin, cos, tan, log, ln, sqrt, pi, e. Ex.: sin(x), x^2, 1/x</p>
+          <div class="presets" id="presets"></div>
+          <div class="plot-row">
+            <input id="fn" value="sin(x)" spellcheck="false" />
+            <button type="button" class="btn btn-accent" id="plot" data-i18n="plot">Desenhar</button>
+          </div>
+          <div class="plot-row">
+            <label class="muted" style="font-size:0.85rem">x <input id="xmin" type="number" value="-10" style="width:5rem"></label>
+            <label class="muted" style="font-size:0.85rem">… <input id="xmax" type="number" value="10" style="width:5rem"></label>
+          </div>
+          <p class="err" id="plot-err"></p>
+          <canvas id="canvas" width="640" height="320"></canvas>
+        </section>
+        <section class="card">
+          <h2 style="margin:0 0 0.4rem;font-size:1.05rem" data-i18n="hist">Histórico</h2>
+          <ul class="history" id="hist"></ul>
+          <button type="button" class="btn btn-ghost" id="clear-hist" data-i18n="clearHist">Limpar histórico</button>
+        </section>
+      </div>
+    </div>
+
+  </main>
+  <footer class="site-footer">
+    <span>Daniel Marcos · Labs</span>
+    <span>·</span>
+    <a href="https://danielpro.dev">danielpro.dev</a>
+    <span>·</span>
+    <a href="https://github.com/danielcodemoz/scientific-calculator" data-i18n="code">Código</a>
+    <span>·</span>
+    <span data-i18n="labnote">Laboratório, não um produto de produção.</span>
+  </footer>
+  <script>
+(function () {
+  var KEY = "dm-labs-theme";
+  var btn = document.getElementById("theme-toggle");
+  var SUN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5z"/></svg>';
+  function isDark() { return document.documentElement.getAttribute("data-theme") === "dark"; }
+  function paint() {
+    if (!btn) return;
+    btn.innerHTML = isDark() ? SUN : MOON;
+    var en = (document.documentElement.lang || "pt") === "en";
+    btn.setAttribute("aria-label", isDark() ? (en ? "Light mode" : "Modo claro") : (en ? "Dark mode" : "Modo escuro"));
+  }
+  window.__dmPaintTheme = paint;
+  paint();
+  if (btn) btn.addEventListener("click", function () {
+    var next = isDark() ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+})();
+
+function dmGetLang() {
+  try {
+    var l = localStorage.getItem("dm-labs-lang");
+    if (l === "en" || l === "pt") return l;
+  } catch (e) {}
+  return "pt";
+}
+function dmSetLang(l) {
+  try { localStorage.setItem("dm-labs-lang", l); } catch (e) {}
+  document.documentElement.lang = l;
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) {
+    b.setAttribute("aria-pressed", b.getAttribute("data-lang") === l ? "true" : "false");
+  });
+  var dict = (window.I18N && window.I18N[l]) || {};
+  document.querySelectorAll("[data-i18n]").forEach(function (el) {
+    var k = el.getAttribute("data-i18n");
+    if (dict[k] != null) el.textContent = dict[k];
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
+    var k = el.getAttribute("data-i18n-html");
+    if (dict[k] != null) el.innerHTML = dict[k];
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
+    var k = el.getAttribute("data-i18n-placeholder");
+    if (dict[k] != null) el.setAttribute("placeholder", dict[k]);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
+    var k = el.getAttribute("data-i18n-aria");
+    if (dict[k] != null) el.setAttribute("aria-label", dict[k]);
+  });
+  if (window.__dmPaintTheme) window.__dmPaintTheme();
+  if (window.onLangChange) window.onLangChange(l);
+}
+document.querySelectorAll(".lang-toggle button").forEach(function (b) {
+  b.addEventListener("click", function () { dmSetLang(b.getAttribute("data-lang")); });
+});
+
+
+window.I18N = {
+  pt: {
+    tag: "Calculadora",
+    code: "Código",
+    labnote: "Laboratório, não um produto de produção.",
+    title: "Calculadora científica",
+    lead: "Operações padrão e científicas, graus/radianos, histórico e um gráfico simples de funções.",
+    deg: "Graus",
+    rad: "Radianos",
+    plotTitle: "Gráfico de função",
+    plotHelp: "Usa x, sin, cos, tan, log, ln, sqrt, pi, e. Ex.: sin(x), x^2, 1/x",
+    plot: "Desenhar",
+    hist: "Histórico",
+    clearHist: "Limpar histórico",
+    plotErr: "Não foi possível desenhar esta função.",
+    calcErr: "Expressão inválida"
+  },
+  en: {
+    tag: "Calculator",
+    code: "Code",
+    labnote: "This is a lab, not a production product.",
+    title: "Scientific calculator",
+    lead: "Standard and scientific ops, degrees/radians, history, and a simple function plotter.",
+    deg: "Degrees",
+    rad: "Radians",
+    plotTitle: "Function plot",
+    plotHelp: "Use x, sin, cos, tan, log, ln, sqrt, pi, e. E.g. sin(x), x^2, 1/x",
+    plot: "Plot",
+    hist: "History",
+    clearHist: "Clear history",
+    plotErr: "Could not plot this function.",
+    calcErr: "Invalid expression"
+  }
+};
+
+(function () {
+  function t(k) {
+    var l = dmGetLang();
+    return (I18N[l] && I18N[l][k]) || I18N.pt[k] || k;
+  }
+  var useDeg = true;
+  var expr = "";
+  var hist = [];
+  var exprEl = document.getElementById("expr");
+  var valEl = document.getElementById("val");
+
+  function evalExpr(s) {
+    var e = String(s).trim();
+    if (!e) return 0;
+    e = e.replace(/π/g, "pi").replace(/×/g, "*").replace(/÷/g, "/").replace(/\^/g, "**");
+    e = e.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
+    if (!/^[0-9+\-*/().,eE\sA-Za-z_^%]+$/.test(e.replace(/\*\*/g, ""))) throw new Error("bad");
+    var deg = useDeg;
+    var fn = new Function("sin","cos","tan","asin","acos","atan","log","ln","sqrt","abs","pi","e",
+      "return (" + e + ");");
+    var toR = function (x) { return deg ? x * Math.PI / 180 : x; };
+    var fromR = function (x) { return deg ? x * 180 / Math.PI : x; };
+    var n = fn(
+      function (x) { return Math.sin(toR(x)); },
+      function (x) { return Math.cos(toR(x)); },
+      function (x) { return Math.tan(toR(x)); },
+      function (x) { return fromR(Math.asin(x)); },
+      function (x) { return fromR(Math.acos(x)); },
+      function (x) { return fromR(Math.atan(x)); },
+      function (x) { return Math.log10(x); },
+      function (x) { return Math.log(x); },
+      Math.sqrt, Math.abs, Math.PI, Math.E
+    );
+    if (typeof n !== "number" || !isFinite(n)) throw new Error("nan");
+    return n;
+  }
+  function compileY(s) {
+    var e = String(s).trim().replace(/π/g, "pi").replace(/\^/g, "**");
+    if (!e) throw new Error("empty");
+    if (!/^[0-9+\-*/().,eExX\sA-Za-z_^]+$/.test(e.replace(/\*\*/g, ""))) throw new Error("bad");
+    e = e.replace(/\bpi\b/gi, "Math.PI");
+    e = e.replace(/\be\b/g, "Math.E");
+    e = e.replace(/\bln\s*\(/gi, "Math.log(");
+    e = e.replace(/\blog\s*\(/gi, "Math.log10(");
+    e = e.replace(/\bsqrt\s*\(/gi, "Math.sqrt(");
+    e = e.replace(/\babs\s*\(/gi, "Math.abs(");
+    e = e.replace(/\bsin\s*\(/gi, "Math.sin(");
+    e = e.replace(/\bcos\s*\(/gi, "Math.cos(");
+    e = e.replace(/\btan\s*\(/gi, "Math.tan(");
+    e = e.replace(/\bx\b/gi, "x");
+    return new Function("x", "return (" + e + ");");
+  }
+  function fmt(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "—";
+    var a = Math.abs(n);
+    if (a !== 0 && (a >= 1e10 || a < 1e-6)) return n.toExponential(6);
+    return String(parseFloat(n.toPrecision(12)));
+  }
+  function paintCalc() {
+    exprEl.textContent = expr;
+    try {
+      valEl.textContent = expr ? fmt(evalExpr(expr)) : "0";
+      valEl.style.color = "";
+    } catch (err) {
+      valEl.textContent = expr || "0";
+    }
+  }
+  function pushHist(src, n) {
+    hist.unshift(src + " = " + fmt(n));
+    hist = hist.slice(0, 24);
+    var ul = document.getElementById("hist");
+    ul.innerHTML = "";
+    hist.forEach(function (line) {
+      var li = document.createElement("li");
+      li.textContent = line;
+      li.addEventListener("click", function () {
+        expr = line.split(" = ")[0];
+        paintCalc();
+      });
+      ul.appendChild(li);
+    });
+  }
+  function equals() {
+    try {
+      var n = evalExpr(expr || "0");
+      pushHist(expr || "0", n);
+      expr = String(fmt(n));
+      paintCalc();
+    } catch (err) {
+      valEl.textContent = t("calcErr");
+      valEl.style.color = "var(--danger)";
+    }
+  }
+  var keys = [
+    ["C","DEL","(",")","/"],
+    ["sin","cos","tan","log","ln"],
+    ["7","8","9","*","sqrt"],
+    ["4","5","6","-","^"],
+    ["1","2","3","+","pi"],
+    ["0",".","±","=","e"]
+  ];
+  var box = document.getElementById("keys");
+  keys.forEach(function (row) {
+    row.forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = k;
+      if ("+-*/^".indexOf(k) >= 0) b.className = "op";
+      if (k === "=") b.className = "eq";
+      b.addEventListener("click", function () {
+        if (k === "C") { expr = ""; paintCalc(); return; }
+        if (k === "DEL") { expr = expr.slice(0, -1); paintCalc(); return; }
+        if (k === "=") { equals(); return; }
+        if (k === "±") {
+          if (expr.startsWith("-(") && expr.endsWith(")")) expr = expr.slice(2, -1);
+          else expr = "-(" + (expr || "0") + ")";
+          paintCalc(); return;
+        }
+        if (k === "sin" || k === "cos" || k === "tan" || k === "log" || k === "ln" || k === "sqrt") {
+          expr += k + "(";
+          paintCalc(); return;
+        }
+        if (k === "pi") { expr += "pi"; paintCalc(); return; }
+        if (k === "e") { expr += "e"; paintCalc(); return; }
+        expr += k;
+        paintCalc();
+      });
+      box.appendChild(b);
+    });
+  });
+  document.getElementById("deg").addEventListener("click", function () {
+    useDeg = true;
+    this.setAttribute("aria-pressed", "true");
+    document.getElementById("rad").setAttribute("aria-pressed", "false");
+    paintCalc();
+  });
+  document.getElementById("rad").addEventListener("click", function () {
+    useDeg = false;
+    this.setAttribute("aria-pressed", "true");
+    document.getElementById("deg").setAttribute("aria-pressed", "false");
+    paintCalc();
+  });
+  document.getElementById("clear-hist").addEventListener("click", function () {
+    hist = [];
+    document.getElementById("hist").innerHTML = "";
+  });
+  window.addEventListener("keydown", function (ev) {
+    if (ev.metaKey || ev.ctrlKey) return;
+    var k = ev.key;
+    if (k === "Enter") { ev.preventDefault(); equals(); return; }
+    if (k === "Backspace") { expr = expr.slice(0, -1); paintCalc(); return; }
+    if (k === "Escape") { expr = ""; paintCalc(); return; }
+    if (/^[0-9+\-*/().^]$/.test(k)) { expr += k; paintCalc(); }
+  });
+
+  var presets = ["sin(x)", "cos(x)", "x^2", "x^3", "sqrt(x)", "1/x", "tan(x)", "log(x)", "ln(x)"];
+  var pre = document.getElementById("presets");
+  presets.forEach(function (p) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn";
+    b.textContent = p;
+    b.addEventListener("click", function () {
+      document.getElementById("fn").value = p;
+      drawPlot();
+    });
+    pre.appendChild(b);
+  });
+
+  function drawPlot() {
+    var err = document.getElementById("plot-err");
+    err.textContent = "";
+    var canvas = document.getElementById("canvas");
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    var xmin = parseFloat(document.getElementById("xmin").value);
+    var xmax = parseFloat(document.getElementById("xmax").value);
+    if (!(xmax > xmin)) { err.textContent = t("plotErr"); return; }
+    var fn;
+    try { fn = compileY(document.getElementById("fn").value); }
+    catch (e) { err.textContent = t("plotErr"); return; }
+    var samples = [];
+    var ymin = Infinity, ymax = -Infinity;
+    var n = 480;
+    for (var i = 0; i <= n; i++) {
+      var x = xmin + (xmax - xmin) * i / n;
+      var y;
+      try { y = fn(x); } catch (e) { y = NaN; }
+      if (typeof y === "number" && isFinite(y) && Math.abs(y) < 1e6) {
+        samples.push({ x: x, y: y, ok: true });
+        if (y < ymin) ymin = y;
+        if (y > ymax) ymax = y;
+      } else samples.push({ x: x, y: 0, ok: false });
+    }
+    if (!isFinite(ymin) || !isFinite(ymax)) { err.textContent = t("plotErr"); return; }
+    if (ymin === ymax) { ymin -= 1; ymax += 1; }
+    var pad = (ymax - ymin) * 0.08;
+    ymin -= pad; ymax += pad;
+    function X(x) { return (x - xmin) / (xmax - xmin) * w; }
+    function Y(y) { return h - (y - ymin) / (ymax - ymin) * h; }
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--line").trim() || "#ccc";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0));
+    ctx.moveTo(X(0), 0); ctx.lineTo(X(0), h);
+    ctx.stroke();
+    var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0F766E";
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    var started = false;
+    samples.forEach(function (s) {
+      if (!s.ok) { started = false; return; }
+      var px = X(s.x), py = Y(s.y);
+      if (!started) { ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+  document.getElementById("plot").addEventListener("click", drawPlot);
+  window.onLangChange = function () {};
+  drawPlot();
+  paintCalc();
+})();
+
+    dmSetLang(dmGetLang());
+  </script>
+</body>
+</html>
