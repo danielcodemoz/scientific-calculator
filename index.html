@@ -281,7 +281,11 @@ input:focus, select:focus, textarea:focus {
       <div>
         <section class="card">
           <h2 style="margin:0 0 0.4rem;font-size:1.05rem" data-i18n="plotTitle">Gráfico de função</h2>
-          <p class="muted" style="margin:0 0 0.5rem;font-size:0.88rem" data-i18n="plotHelp">Usa x, sin, cos, tan, log, ln, sqrt, pi, e. Ex.: sin(x), x^2, 1/x</p>
+          <p class="muted" style="margin:0 0 0.5rem;font-size:0.88rem" data-i18n="plotHelp">Usa x, sin, cos, tan, log, ln, sqrt, pi, e. O % divide esse número por 100 (50% = 0,5), não é percentagem do termo anterior. O gráfico começa em radianos.</p>
+          <div class="angle" role="group" style="margin-bottom:0.6rem">
+            <button type="button" class="btn" id="plot-rad" aria-pressed="true" data-i18n="plotRad">Gráfico em radianos</button>
+            <button type="button" class="btn" id="plot-deg" aria-pressed="false" data-i18n="plotDeg">Gráfico em graus</button>
+          </div>
           <div class="presets" id="presets"></div>
           <div class="plot-row">
             <input id="fn" value="sin(x)" spellcheck="false" />
@@ -383,7 +387,9 @@ window.I18N = {
     deg: "Graus",
     rad: "Radianos",
     plotTitle: "Gráfico de função",
-    plotHelp: "Usa x, sin, cos, tan, log, ln, sqrt, pi, e. Ex.: sin(x), x^2, 1/x",
+    plotHelp: "Usa x, sin, cos, tan, log, ln, sqrt, pi, e. O % divide esse número por 100 (50% = 0,5), não é percentagem do termo anterior. O gráfico começa em radianos.",
+    plotRad: "Gráfico em radianos",
+    plotDeg: "Gráfico em graus",
     plot: "Desenhar",
     hist: "Histórico",
     clearHist: "Limpar histórico",
@@ -399,7 +405,9 @@ window.I18N = {
     deg: "Degrees",
     rad: "Radians",
     plotTitle: "Function plot",
-    plotHelp: "Use x, sin, cos, tan, log, ln, sqrt, pi, e. E.g. sin(x), x^2, 1/x",
+    plotHelp: "Use x, sin, cos, tan, log, ln, sqrt, pi, e. % divides that number by 100 (50% = 0.5); it is not a percent of the previous term. The plot starts in radians.",
+    plotRad: "Plot in radians",
+    plotDeg: "Plot in degrees",
     plot: "Plot",
     hist: "History",
     clearHist: "Clear history",
@@ -414,8 +422,11 @@ window.I18N = {
     return (I18N[l] && I18N[l][k]) || I18N.pt[k] || k;
   }
   var useDeg = true;
+  var plotDeg = false;
   var expr = "";
   var hist = [];
+  var ans = 0;
+  try { hist = JSON.parse(localStorage.getItem("sci-calc-hist") || "[]"); if (!Array.isArray(hist)) hist = []; } catch (e) { hist = []; }
   var exprEl = document.getElementById("expr");
   var valEl = document.getElementById("val");
 
@@ -426,7 +437,7 @@ window.I18N = {
     e = e.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
     if (!/^[0-9+\-*/().,eE\sA-Za-z_^%]+$/.test(e.replace(/\*\*/g, ""))) throw new Error("bad");
     var deg = useDeg;
-    var fn = new Function("sin","cos","tan","asin","acos","atan","log","ln","sqrt","abs","pi","e",
+    var fn = new Function("sin","cos","tan","asin","acos","atan","log","ln","sqrt","abs","fact","inv","pi","e","ans",
       "return (" + e + ");");
     var toR = function (x) { return deg ? x * Math.PI / 180 : x; };
     var fromR = function (x) { return deg ? x * 180 / Math.PI : x; };
@@ -439,7 +450,15 @@ window.I18N = {
       function (x) { return fromR(Math.atan(x)); },
       function (x) { return Math.log10(x); },
       function (x) { return Math.log(x); },
-      Math.sqrt, Math.abs, Math.PI, Math.E
+      Math.sqrt, Math.abs,
+      function (x) {
+        if (!isFinite(x) || x < 0 || Math.floor(x) !== x || x > 170) throw new Error("fact");
+        var n = 1, i;
+        for (i = 2; i <= x; i++) n *= i;
+        return n;
+      },
+      function (x) { if (!isFinite(x) || x === 0) throw new Error("div0"); return 1 / x; },
+      Math.PI, Math.E, ans
     );
     if (typeof n !== "number" || !isFinite(n)) throw new Error("nan");
     return n;
@@ -454,11 +473,16 @@ window.I18N = {
     e = e.replace(/\blog\s*\(/gi, "Math.log10(");
     e = e.replace(/\bsqrt\s*\(/gi, "Math.sqrt(");
     e = e.replace(/\babs\s*\(/gi, "Math.abs(");
-    e = e.replace(/\bsin\s*\(/gi, "Math.sin(");
-    e = e.replace(/\bcos\s*\(/gi, "Math.cos(");
-    e = e.replace(/\btan\s*\(/gi, "Math.tan(");
+    e = e.replace(/\bsin\s*\(/gi, "SIN(");
+    e = e.replace(/\bcos\s*\(/gi, "COS(");
+    e = e.replace(/\btan\s*\(/gi, "TAN(");
     e = e.replace(/\bx\b/gi, "x");
-    return new Function("x", "return (" + e + ");");
+    var rad = plotDeg ? "*Math.PI/180" : "";
+    return new Function("x",
+      "function SIN(v){return Math.sin(v" + rad + ");}" +
+      "function COS(v){return Math.cos(v" + rad + ");}" +
+      "function TAN(v){return Math.tan(v" + rad + ");}" +
+      "return (" + e + ");");
   }
   function fmt(n) {
     if (typeof n !== "number" || !isFinite(n)) return "—";
@@ -478,6 +502,7 @@ window.I18N = {
   function pushHist(src, n) {
     hist.unshift(src + " = " + fmt(n));
     hist = hist.slice(0, 24);
+    try { localStorage.setItem("sci-calc-hist", JSON.stringify(hist)); } catch (e) {}
     var ul = document.getElementById("hist");
     ul.innerHTML = "";
     hist.forEach(function (line) {
@@ -493,6 +518,7 @@ window.I18N = {
   function equals() {
     try {
       var n = evalExpr(expr || "0");
+      ans = n;
       pushHist(expr || "0", n);
       expr = String(fmt(n));
       paintCalc();
@@ -503,11 +529,13 @@ window.I18N = {
   }
   var keys = [
     ["C","DEL","(",")","/"],
-    ["sin","cos","tan","log","ln"],
-    ["7","8","9","*","sqrt"],
+    ["sin","cos","tan","asin","acos"],
+    ["atan","log","ln","sqrt","n!"],
+    ["7","8","9","*","1/x"],
     ["4","5","6","-","^"],
     ["1","2","3","+","pi"],
-    ["0",".","±","=","e"]
+    ["0",".","±","ans","e"],
+    ["%","="]
   ];
   var box = document.getElementById("keys");
   keys.forEach(function (row) {
@@ -526,10 +554,14 @@ window.I18N = {
           else expr = "-(" + (expr || "0") + ")";
           paintCalc(); return;
         }
-        if (k === "sin" || k === "cos" || k === "tan" || k === "log" || k === "ln" || k === "sqrt") {
+        if (k === "sin" || k === "cos" || k === "tan" || k === "asin" || k === "acos" || k === "atan" || k === "log" || k === "ln" || k === "sqrt") {
           expr += k + "(";
           paintCalc(); return;
         }
+        if (k === "n!") { expr += "fact("; paintCalc(); return; }
+        if (k === "1/x") { expr += "inv("; paintCalc(); return; }
+        if (k === "ans") { expr += "ans"; paintCalc(); return; }
+        if (k === "%") { expr += "%"; paintCalc(); return; }
         if (k === "pi") { expr += "pi"; paintCalc(); return; }
         if (k === "e") { expr += "e"; paintCalc(); return; }
         expr += k;
@@ -552,9 +584,24 @@ window.I18N = {
   });
   document.getElementById("clear-hist").addEventListener("click", function () {
     hist = [];
+    try { localStorage.removeItem("sci-calc-hist"); } catch (e) {}
     document.getElementById("hist").innerHTML = "";
   });
+  document.getElementById("plot-rad").addEventListener("click", function () {
+    plotDeg = false;
+    this.setAttribute("aria-pressed", "true");
+    document.getElementById("plot-deg").setAttribute("aria-pressed", "false");
+    drawPlot();
+  });
+  document.getElementById("plot-deg").addEventListener("click", function () {
+    plotDeg = true;
+    this.setAttribute("aria-pressed", "true");
+    document.getElementById("plot-rad").setAttribute("aria-pressed", "false");
+    drawPlot();
+  });
   window.addEventListener("keydown", function (ev) {
+    var tag = ev.target && ev.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (ev.metaKey || ev.ctrlKey) return;
     var k = ev.key;
     if (k === "Enter") { ev.preventDefault(); equals(); return; }
@@ -580,6 +627,7 @@ window.I18N = {
   function drawPlot() {
     var err = document.getElementById("plot-err");
     err.textContent = "";
+    if (!ctx) return;
     var canvas = document.getElementById("canvas");
     var ctx = canvas.getContext("2d");
     var w = canvas.width, h = canvas.height;
@@ -630,6 +678,19 @@ window.I18N = {
   }
   document.getElementById("plot").addEventListener("click", drawPlot);
   window.onLangChange = function () {};
+  (function () {
+    var ul = document.getElementById("hist");
+    ul.innerHTML = "";
+    hist.forEach(function (line) {
+      var li = document.createElement("li");
+      li.textContent = line;
+      li.addEventListener("click", function () {
+        expr = line.split(" = ")[0];
+        paintCalc();
+      });
+      ul.appendChild(li);
+    });
+  })();
   drawPlot();
   paintCalc();
 })();
