@@ -1,6 +1,6 @@
 # Calculadora científica
 
-Calculadora científica no browser, com funções (sin/cos/tan/log/ln/sqrt), graus/radianos, histórico e gráfico de funções.
+Calculadora científica no browser, com sin/cos/tan e inversas, log/ln/sqrt, factorial, 1/x, graus ou radianos, e histórico neste browser. O `%` divide o número por 100 (não é percentagem do termo anterior). O gráfico começa em radianos e pode passar a graus.
 
 **Demo:** https://danielcodemoz.github.io/scientific-calculator/
 
