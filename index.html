@@ -247,7 +247,9 @@ input:focus, select:focus, textarea:focus {
     .history li:hover { color: var(--accent); }
     .err { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
 
-  </style>
+  .layout>*{min-width:0}.angle{flex-wrap:wrap}.keys button{min-height:44px}.display{border-left:4px solid var(--accent);font-variant-numeric:tabular-nums}.val{font-family:ui-monospace,monospace}.card h2{color:var(--accent)}.plot-row input{max-width:100%}@media(max-width:460px){main{width:calc(100% - 1rem)}.card{padding:.8rem}.keys{gap:.25rem}.header-right{flex-wrap:wrap}.keys button{font-size:.86rem}}
+.keys .op{background:var(--accent-dim);font-size:1.05rem}.keys .eq{font-size:1.1rem;box-shadow:0 2px 8px var(--accent-dim)}.history{scrollbar-width:thin;scrollbar-color:var(--muted) transparent}.angle .btn{border-radius:99px}.presets .btn{background:var(--board-empty)}html[data-theme=dark] .display{background:linear-gradient(135deg,var(--board-empty),var(--input))}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -274,7 +276,7 @@ input:focus, select:focus, textarea:focus {
         </div>
         <div class="display">
           <div class="expr" id="expr"></div>
-          <div class="val" id="val">0</div>
+          <div class="val" id="val" aria-live="polite" aria-atomic="true">0</div>
         </div>
         <div class="keys" id="keys"></div>
       </section>
@@ -288,15 +290,15 @@ input:focus, select:focus, textarea:focus {
           </div>
           <div class="presets" id="presets"></div>
           <div class="plot-row">
-            <input id="fn" value="sin(x)" spellcheck="false" />
+            <input id="fn" aria-label="f(x)" value="sin(x)" spellcheck="false" />
             <button type="button" class="btn btn-accent" id="plot" data-i18n="plot">Desenhar</button>
           </div>
           <div class="plot-row">
             <label class="muted" style="font-size:0.85rem">x <input id="xmin" type="number" value="-10" style="width:5rem"></label>
             <label class="muted" style="font-size:0.85rem">… <input id="xmax" type="number" value="10" style="width:5rem"></label>
           </div>
-          <p class="err" id="plot-err"></p>
-          <canvas id="canvas" width="640" height="320"></canvas>
+          <p class="err" id="plot-err" role="status"></p>
+          <canvas id="canvas" width="640" height="320" role="img" aria-label="f(x)"></canvas>
         </section>
         <section class="card">
           <h2 style="margin:0 0 0.4rem;font-size:1.05rem" data-i18n="hist">Histórico</h2>
@@ -430,12 +432,19 @@ window.I18N = {
   var exprEl = document.getElementById("expr");
   var valEl = document.getElementById("val");
 
+  // Token validation excludes properties, assignment, comments and arbitrary globals.
+  function validateMath(source, allowed) {
+    var tokens=source.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z]+|\*\*|[+\-*/(),]|\s+/g)||[];
+    if(tokens.join("")!==source || /\/\/|\/\*/.test(source)) throw new Error("bad");
+    for(var token of tokens) if(/^[A-Za-z]+$/.test(token)&&!allowed.includes(token.toLowerCase())) throw new Error("bad");
+  }
   function evalExpr(s) {
     var e = String(s).trim();
     if (!e) return 0;
     e = e.replace(/π/g, "pi").replace(/×/g, "*").replace(/÷/g, "/").replace(/\^/g, "**");
     e = e.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
     if (!/^[0-9+\-*/().,eE\sA-Za-z_^%]+$/.test(e.replace(/\*\*/g, ""))) throw new Error("bad");
+    validateMath(e, ["sin","cos","tan","asin","acos","atan","log","ln","sqrt","abs","fact","inv","pi","e","ans"]);
     var deg = useDeg;
     var fn = new Function("sin","cos","tan","asin","acos","atan","log","ln","sqrt","abs","fact","inv","pi","e","ans",
       "return (" + e + ");");
@@ -467,6 +476,7 @@ window.I18N = {
     var e = String(s).trim().replace(/π/g, "pi").replace(/\^/g, "**");
     if (!e) throw new Error("empty");
     if (!/^[0-9+\-*/().,eExX\sA-Za-z_^]+$/.test(e.replace(/\*\*/g, ""))) throw new Error("bad");
+    validateMath(e, ["pi","e","ln","log","sqrt","abs","sin","cos","tan","x"]);
     e = e.replace(/\bpi\b/gi, "Math.PI");
     e = e.replace(/\be\b/g, "Math.E");
     e = e.replace(/\bln\s*\(/gi, "Math.log(");
@@ -601,7 +611,7 @@ window.I18N = {
   });
   window.addEventListener("keydown", function (ev) {
     var tag = ev.target && ev.target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (["INPUT","TEXTAREA","SELECT","BUTTON","A"].includes(tag) || ev.target?.isContentEditable) return;
     if (ev.metaKey || ev.ctrlKey) return;
     var k = ev.key;
     if (k === "Enter") { ev.preventDefault(); equals(); return; }
@@ -627,14 +637,16 @@ window.I18N = {
   function drawPlot() {
     var err = document.getElementById("plot-err");
     err.textContent = "";
-    if (!ctx) return;
     var canvas = document.getElementById("canvas");
     var ctx = canvas.getContext("2d");
-    var w = canvas.width, h = canvas.height;
+    if (!ctx) { err.textContent = t("plotErr"); return; }
+    var rect=canvas.getBoundingClientRect();
+    var scale=Math.min(window.devicePixelRatio||1,2);
+    var w=canvas.width=Math.max(1,Math.round(rect.width*scale)), h=canvas.height=Math.max(1,Math.round(rect.height*scale));
     ctx.clearRect(0, 0, w, h);
     var xmin = parseFloat(document.getElementById("xmin").value);
     var xmax = parseFloat(document.getElementById("xmax").value);
-    if (!(xmax > xmin)) { err.textContent = t("plotErr"); return; }
+    if (!Number.isFinite(xmin)||!Number.isFinite(xmax)||!(xmax > xmin)) { err.textContent = t("plotErr"); return; }
     var fn;
     try { fn = compileY(document.getElementById("fn").value); }
     catch (e) { err.textContent = t("plotErr"); return; }
@@ -660,8 +672,14 @@ window.I18N = {
     ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--line").trim() || "#ccc";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0));
-    ctx.moveTo(X(0), 0); ctx.lineTo(X(0), h);
+    if(ymin<=0&&ymax>=0){ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0));}
+    if(xmin<=0&&xmax>=0){ctx.moveTo(X(0), 0); ctx.lineTo(X(0), h);}
+    ctx.stroke();
+    ctx.font = Math.round(11*scale)+"px system-ui";
+    ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--muted").trim();
+    ctx.fillText("x: "+fmt(xmin),8*scale,h-8*scale);
+    ctx.fillText(fmt(xmax),Math.max(8*scale,w-ctx.measureText(fmt(xmax)).width-8*scale),h-8*scale);
+    ctx.fillText("y: "+fmt(ymax),8*scale,15*scale);
     ctx.stroke();
     var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0F766E";
     ctx.strokeStyle = accent;
@@ -677,7 +695,10 @@ window.I18N = {
     ctx.stroke();
   }
   document.getElementById("plot").addEventListener("click", drawPlot);
-  window.onLangChange = function () {};
+  window.onLangChange = function () { drawPlot(); };
+  window.addEventListener("resize", drawPlot);
+  new MutationObserver(drawPlot).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  document.getElementById("fn").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();drawPlot();}});
   (function () {
     var ul = document.getElementById("hist");
     ul.innerHTML = "";
