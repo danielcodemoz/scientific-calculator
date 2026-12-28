@@ -250,6 +250,20 @@ input:focus, select:focus, textarea:focus {
   .layout>*{min-width:0}.angle{flex-wrap:wrap}.keys button{min-height:44px}.display{border-left:4px solid var(--accent);font-variant-numeric:tabular-nums}.val{font-family:ui-monospace,monospace}.card h2{color:var(--accent)}.plot-row input{max-width:100%}@media(max-width:460px){main{width:calc(100% - 1rem)}.card{padding:.8rem}.keys{gap:.25rem}.header-right{flex-wrap:wrap}.keys button{font-size:.86rem}}
 .keys .op{background:var(--accent-dim);font-size:1.05rem}.keys .eq{font-size:1.1rem;box-shadow:0 2px 8px var(--accent-dim)}.history{scrollbar-width:thin;scrollbar-color:var(--muted) transparent}.angle .btn{border-radius:99px}.presets .btn{background:var(--board-empty)}html[data-theme=dark] .display{background:linear-gradient(135deg,var(--board-empty),var(--input))}
 </style>
+<style>
+.lab-tools{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.8rem 1rem;margin:1rem 0;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--card,var(--panel)));font-variant-numeric:tabular-nums}
+.lab-tools>*{min-width:0;max-width:100%}
+.lab-tools :is(button,select,input){background:var(--card,var(--panel));border:1px solid color-mix(in srgb,currentColor 21%,transparent);color:var(--text);min-height:40px;padding:.5rem .75rem;border-radius:10px;font:inherit;font-size:.88rem}
+.lab-tools button{cursor:pointer;font-weight:600}
+.lab-tools button:is(:hover,[aria-pressed=true]){color:var(--accent);border-color:currentColor;background:var(--accent-dim)}
+.lab-tools small{color:var(--muted)}
+.lab-tools strong{margin-right:auto}
+main :is(input,select,button,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main :is(.panel,.card){min-width:0}
+@media(max-width:520px){.lab-tools{padding:.65rem;gap:.5rem}.lab-tools strong{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){main *,main *:before{transition:none!important}}
+#canvas{cursor:crosshair}.probe input{flex:1;padding:0;accent-color:var(--accent)}.probe output{flex-basis:100%;text-align:center;font-weight:650;overflow-wrap:anywhere}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -299,6 +313,11 @@ input:focus, select:focus, textarea:focus {
           </div>
           <p class="err" id="plot-err" role="status"></p>
           <canvas id="canvas" width="640" height="320" role="img" aria-label="f(x)"></canvas>
+      <div class="lab-tools probe">
+        <label for="trace">x</label>
+        <input type="range" id="trace" min="0" max="480" value="240">
+        <output for="trace" id="point"></output>
+      </div>
         </section>
         <section class="card">
           <h2 style="margin:0 0 0.4rem;font-size:1.05rem" data-i18n="hist">Histórico</h2>
@@ -634,7 +653,18 @@ window.I18N = {
     pre.appendChild(b);
   });
 
+  var trace = document.getElementById("trace");
+  var point = document.getElementById("point");
+  document.getElementById("canvas").addEventListener("click", function (event) {
+    if (trace.disabled) return;
+    var box = this.getBoundingClientRect();
+    trace.value = Math.round(480 * (event.clientX - box.left) / box.width);
+    trace.oninput();
+  });
   function drawPlot() {
+    trace.disabled = true;
+    trace.oninput = null;
+    point.textContent = "";
     var err = document.getElementById("plot-err");
     err.textContent = "";
     var canvas = document.getElementById("canvas");
@@ -693,6 +723,27 @@ window.I18N = {
       else ctx.lineTo(px, py);
     });
     ctx.stroke();
+    var plot = ctx.getImageData(0,0,w,h);
+    trace.disabled = false;
+    trace.oninput = function () {
+      var sample = samples[Number(trace.value)];
+      point.textContent = "x = " + fmt(sample.x) + "  ·  f(x) = " + (sample.ok ? fmt(sample.y) : "—");
+      ctx.putImageData(plot,0,0);
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = accent;
+      ctx.setLineDash([4*scale,4*scale]);
+      ctx.beginPath();
+      ctx.moveTo(X(sample.x),0);
+      ctx.lineTo(X(sample.x),h);
+      ctx.stroke();
+      if (sample.ok) {
+        ctx.beginPath();
+        ctx.arc(X(sample.x),Y(sample.y),5*scale,0,2*Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    trace.oninput();
   }
   document.getElementById("plot").addEventListener("click", drawPlot);
   window.onLangChange = function () { drawPlot(); };
