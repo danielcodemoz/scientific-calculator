@@ -271,6 +271,41 @@ main :is(.panel,.card){min-width:0}
 @media(pointer:coarse){button:not(.cell){min-height:40px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,input{transition:none!important}}
 </style>
+<style>
+main #keys button{min-height:42px;font-variant-numeric:tabular-nums}main #keys .eq{grid-column:span 4}main #expr,main #val{overflow-wrap:anywhere}#point{font-variant-numeric:tabular-nums}main #canvas{max-width:100%}
+</style>
+<style>
+/* Compact workspace, with the main controls above the fold. */
+html[data-theme="light"]{--accent:#244c90;--muted:#4b5e70;--line:#d8e0e8}
+html[data-theme="dark"]{--muted:#b3c3d6;--line:#354255}
+body{font-variant-numeric:tabular-nums}
+body main h1{font-size:clamp(1.78rem,3.6vw,2.95rem);line-height:1.1;letter-spacing:-.044em;margin:0 0 .45rem;text-wrap:balance;color:var(--text)}
+body main .lead{font-size:1rem;line-height:1.52;max-width:70ch;margin-bottom:1.2rem}
+body header{padding-block:.75rem}
+body main :is(input,select,textarea){accent-color:var(--accent)}
+body :is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+body main .lab-tools{border-radius:10px;padding:.65rem .85rem;gap:.6rem}
+main button:not(:disabled),summary{cursor:pointer}
+main button:disabled{cursor:default}
+main :is(.card,.panel){box-shadow:0 2px 5px #0a20350a;overflow-wrap:anywhere}
+@media(max-width:600px){
+ body main .lead{font-size:.94rem}
+ body main :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px}
+ body main .lab-tools{align-items:stretch}
+ body main .lab-tools :is(input:not([type=checkbox]),select){flex:1 1 9rem}
+ body main .lab-tools button,body main .btn{min-height:42px}
+ .header-right>.muted{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}}
+
+
+
+
+
+
+
+button#plot::before{content:"";display:inline-block;vertical-align:-.16em;margin-right:.45em;width:1.1em;height:1.1em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%203v18h18M6%2016l5-7%204%204%206-9%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -501,12 +536,15 @@ window.I18N = {
   function compileY(s) {
     var e = String(s).trim().replace(/π/g, "pi").replace(/\^/g, "**");
     if (!e) throw new Error("empty");
+    e = e.replace(/(\d),(?=\d)/g, "$1.");
+    if (e.includes(",")) throw new Error("decimal");
     if (!/^[0-9+\-*/().,eExX\sA-Za-z_^]+$/.test(e.replace(/\*\*/g, ""))) throw new Error("bad");
     validateMath(e, ["pi","e","ln","log","sqrt","abs","sin","cos","tan","x"]);
     e = e.replace(/\bpi\b/gi, "Math.PI");
     e = e.replace(/\be\b/g, "Math.E");
-    e = e.replace(/\bln\s*\(/gi, "Math.log(");
-    e = e.replace(/\blog\s*\(/gi, "Math.log10(");
+    // Expand both logarithms once so ln(x) never becomes Math.Math.log10(x).
+    e = e.replace(/\b(ln|log)\s*\(/gi, (_, token) =>
+      token.toLowerCase() === "ln" ? "Math.log(" : "Math.log10(");
     e = e.replace(/\bsqrt\s*\(/gi, "Math.sqrt(");
     e = e.replace(/\babs\s*\(/gi, "Math.abs(");
     e = e.replace(/\bsin\s*\(/gi, "SIN(");
@@ -637,15 +675,22 @@ window.I18N = {
   });
   window.addEventListener("keydown", function (ev) {
     var tag = ev.target && ev.target.tagName;
-    if (["INPUT","TEXTAREA","SELECT","BUTTON","A"].includes(tag) || ev.target?.isContentEditable) return;
+    if (!box.contains(ev.target) && (["INPUT","TEXTAREA","SELECT","BUTTON","A"].includes(tag) || ev.target?.isContentEditable)) return;
+    if (tag === "BUTTON" && (ev.key === "Enter" || ev.key === " ")) return;
     if (ev.metaKey || ev.ctrlKey) return;
-    var k = ev.key;
+    var k = ev.key === "," ? "." : ev.key;
+    if (k === "=") { ev.preventDefault(); equals(); return; }
+    if (k === "%") { ev.preventDefault(); expr += k; paintCalc(); return; }
     if (k === "Enter") { ev.preventDefault(); equals(); return; }
-    if (k === "Backspace") { expr = expr.slice(0, -1); paintCalc(); return; }
+    if (k === "Backspace") { ev.preventDefault(); expr = expr.slice(0, -1); paintCalc(); return; }
     if (k === "Escape") { expr = ""; paintCalc(); return; }
     if (/^[0-9+\-*/().^]$/.test(k)) { expr += k; paintCalc(); }
   });
 
+  document.getElementById("keys").querySelectorAll("button").forEach(button => {
+    if (button.textContent === "*") button.textContent = "×";
+    if (button.textContent === "/") button.textContent = "÷";
+  });
   var presets = ["sin(x)", "cos(x)", "x^2", "x^3", "sqrt(x)", "1/x", "tan(x)", "log(x)", "ln(x)"];
   var pre = document.getElementById("presets");
   presets.forEach(function (p) {
